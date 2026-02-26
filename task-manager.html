@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>10-Day Task Manager</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0e0e12;
+    --surface: #16161d;
+    --surface2: #1e1e28;
+    --border: #2a2a38;
+    --accent: #c8f564;
+    --red: #ff4d6d;
+    --green: #4ade80;
+    --yellow: #fbbf24;
+    --text: #e8e8f0;
+    --muted: #6b6b85;
+    --checked: rgba(74, 222, 128, 0.12);
+    --unchecked: rgba(255, 77, 109, 0.12);
+    --partial: rgba(251, 191, 36, 0.12);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'DM Mono', monospace;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 40px 20px 80px;
+  }
+
+  /* Noise texture overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    max-width: 1200px;
+    margin: 0 auto;
+    position: relative;
+    z-index: 1;
+  }
+
+  header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    margin-bottom: 40px;
+    flex-wrap: wrap;
+    gap: 20px;
+  }
+
+  .logo {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: clamp(2rem, 5vw, 3.5rem);
+    line-height: 1;
+    letter-spacing: -2px;
+  }
+
+  .logo span {
+    color: var(--accent);
+  }
+
+  .subtitle {
+    color: var(--muted);
+    font-size: 0.75rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    margin-top: 6px;
+  }
+
+  .add-form {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+
+  .add-input {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 0.85rem;
+    padding: 12px 16px;
+    border-radius: 10px;
+    outline: none;
+    width: 260px;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+
+  .add-input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(200, 245, 100, 0.1);
+  }
+
+  .add-input::placeholder { color: var(--muted); }
+
+  .add-btn {
+    background: var(--accent);
+    color: #0e0e12;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 0.85rem;
+    padding: 12px 22px;
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+    letter-spacing: 0.05em;
+    transition: transform 0.15s, opacity 0.15s;
+    white-space: nowrap;
+  }
+
+  .add-btn:hover { opacity: 0.88; transform: translateY(-1px); }
+  .add-btn:active { transform: translateY(0); }
+
+  /* Table wrapper */
+  .table-wrap {
+    overflow-x: auto;
+    border-radius: 16px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    box-shadow: 0 24px 80px rgba(0,0,0,0.5);
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 900px;
+  }
+
+  thead tr {
+    border-bottom: 1px solid var(--border);
+  }
+
+  th {
+    padding: 0;
+    text-align: center;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+  }
+
+  .th-task {
+    text-align: left;
+    width: 200px;
+    min-width: 180px;
+  }
+
+  .th-inner {
+    padding: 18px 20px;
+    font-size: 0.7rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .th-task .th-inner {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.1rem;
+    font-weight: 800;
+    text-transform: none;
+    letter-spacing: -0.5px;
+    color: var(--text);
+  }
+
+  .day-header {
+    position: relative;
+  }
+
+  .day-header .th-inner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    padding: 14px 8px;
+  }
+
+  .day-name {
+    font-size: 0.6rem;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .day-num {
+    font-family: 'Syne', sans-serif;
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .day-header.today .day-num {
+    color: var(--accent);
+  }
+
+  .day-header.today::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 4px;
+    height: 4px;
+    background: var(--accent);
+    border-radius: 50%;
+  }
+
+  tbody tr {
+    border-bottom: 1px solid var(--border);
+    transition: background 0.15s;
+  }
+
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover { background: rgba(255,255,255,0.02); }
+
+  td {
+    padding: 0;
+    text-align: center;
+    border-right: 1px solid var(--border);
+  }
+
+  td:last-child { border-right: none; }
+
+  .task-cell {
+    text-align: left;
+    padding: 16px 20px;
+    border-right: 1px solid var(--border);
+  }
+
+  .task-info {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .task-name {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.82rem;
+    color: var(--text);
+    line-height: 1.4;
+    flex: 1;
+    word-break: break-word;
+  }
+
+  .delete-btn {
+    background: none;
+    border: none;
+    color: var(--muted);
+    cursor: pointer;
+    font-size: 1rem;
+    padding: 4px;
+    border-radius: 6px;
+    transition: color 0.15s, background 0.15s;
+    line-height: 1;
+    flex-shrink: 0;
+  }
+
+  .delete-btn:hover {
+    color: var(--red);
+    background: rgba(255, 77, 109, 0.12);
+  }
+
+  /* Checkbox cells */
+  .check-cell {
+    padding: 0;
+    vertical-align: middle;
+  }
+
+  .check-wrapper {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 60px;
+    width: 100%;
+    cursor: pointer;
+    transition: background 0.15s;
+    position: relative;
+  }
+
+  .check-wrapper:hover {
+    background: rgba(255,255,255,0.03);
+  }
+
+  .check-wrapper input[type="checkbox"] {
+    display: none;
+  }
+
+  .check-icon {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    border: 2px solid var(--border);
+    background: transparent;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
+    font-size: 0.9rem;
+  }
+
+  /* Missed → red */
+  .check-wrapper.missed .check-icon {
+    border-color: var(--red);
+    background: var(--unchecked);
+  }
+
+  .check-wrapper.missed .check-icon::after {
+    content: '✕';
+    color: var(--red);
+    font-size: 0.7rem;
+    font-weight: bold;
+  }
+
+  /* Checked → green */
+  .check-wrapper.checked .check-icon {
+    border-color: var(--green);
+    background: var(--checked);
+    transform: scale(1.1);
+  }
+
+  .check-wrapper.checked .check-icon::after {
+    content: '✓';
+    color: var(--green);
+    font-size: 0.85rem;
+    font-weight: bold;
+  }
+
+  /* Partial → yellow */
+  .check-wrapper.partial .check-icon {
+    border-color: var(--yellow);
+    background: var(--partial);
+    transform: scale(1.05);
+  }
+
+  .check-wrapper.partial .check-icon::after {
+    content: '=';
+    color: var(--yellow);
+    font-size: 0.8rem;
+    font-weight: bold;
+    letter-spacing: -1px;
+  }
+
+  /* Row background tinting based on state */
+  .check-wrapper.checked {
+    background: rgba(74, 222, 128, 0.04);
+  }
+  .check-wrapper.missed {
+    background: rgba(255, 77, 109, 0.04);
+  }
+  .check-wrapper.partial {
+    background: rgba(251, 191, 36, 0.04);
+  }
+
+  /* Empty state */
+  .empty-row td {
+    padding: 60px 20px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 0.8rem;
+    letter-spacing: 0.08em;
+  }
+
+  /* Legend */
+  .legend {
+    display: flex;
+    gap: 24px;
+    margin-top: 20px;
+    padding: 0 4px;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.72rem;
+    color: var(--muted);
+    letter-spacing: 0.05em;
+  }
+
+  .legend-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+  }
+
+  .legend-dot.green { background: var(--green); }
+  .legend-dot.red { background: var(--red); }
+  .legend-dot.yellow { background: var(--yellow); }
+  .legend-dot.neutral { background: var(--border); }
+
+  /* Count badge */
+  .stats {
+    display: flex;
+    gap: 16px;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+  }
+
+  .stat-chip {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-size: 0.75rem;
+    color: var(--muted);
+  }
+
+  .stat-val {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 1rem;
+    color: var(--text);
+  }
+
+  /* Animation */
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(-8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .task-row {
+    animation: slideIn 0.2s ease;
+  }
+
+  /* Scrollbar */
+  .table-wrap::-webkit-scrollbar { height: 6px; }
+  .table-wrap::-webkit-scrollbar-track { background: var(--bg); }
+  .table-wrap::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div>
+      <div class="logo">Chaitu's<span>Tasks</span></div>
+      <div class="subtitle">21-day's challenge</div>
+    </div>
+    <div class="add-form">
+      <input class="add-input" id="taskInput" type="text" placeholder="Add a new task..." maxlength="60" />
+      <button class="add-btn" onclick="addTask()">+ Add Task</button>
+    </div>
+  </header>
+
+  <div class="stats" id="stats"></div>
+
+  <div class="table-wrap">
+    <table id="taskTable">
+      <thead>
+        <tr id="headerRow">
+          <th class="th-task"><div class="th-inner">Task</div></th>
+        </tr>
+      </thead>
+      <tbody id="taskBody"></tbody>
+    </table>
+  </div>
+
+  <div class="legend">
+    <div class="legend-item"><div class="legend-dot green"></div> Completed</div>
+    <div class="legend-item"><div class="legend-dot yellow"></div> Partial</div>
+    <div class="legend-item"><div class="legend-dot red"></div> Missed</div>
+    <div class="legend-item"><div class="legend-dot neutral"></div> Upcoming</div>
+  </div>
+</div>
+
+<script>
+  const DAYS = 10;
+  const DAY_NAMES = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  const MONTH_NAMES = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+  let tasks = JSON.parse(localStorage.getItem('tg_tasks') || '[]');
+  // tasks = [{id, name, checks: {dateStr: 'checked'|'partial'|'missed'|undefined}}]
+
+  function getDays() {
+    const days = [];
+    const today = new Date();
+    today.setHours(0,0,0,0);
+    for (let i = 0; i < DAYS; i++) {
+      const d = new Date(today);
+      d.setDate(today.getDate() + i);
+      days.push(d);
+    }
+    return days;
+  }
+
+  function dateKey(d) {
+    return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+  }
+
+  function isToday(d) {
+    const t = new Date(); t.setHours(0,0,0,0);
+    return d.getTime() === t.getTime();
+  }
+
+  function isPast(d) {
+    const t = new Date(); t.setHours(0,0,0,0);
+    return d < t;
+  }
+
+  function save() {
+    localStorage.setItem('tg_tasks', JSON.stringify(tasks));
+  }
+
+  function buildHeader(days) {
+    const row = document.getElementById('headerRow');
+    // Remove old day headers
+    while (row.children.length > 1) row.removeChild(row.lastChild);
+    days.forEach(d => {
+      const th = document.createElement('th');
+      th.className = 'day-header' + (isToday(d) ? ' today' : '');
+      th.innerHTML = `<div class="th-inner"><span class="day-name">${DAY_NAMES[d.getDay()]}</span><span class="day-num">${d.getDate()} ${MONTH_NAMES[d.getMonth()]}</span></div>`;
+      row.appendChild(th);
+    });
+    // Delete col header
+    const thDel = document.createElement('th');
+    thDel.style.width = '40px';
+    row.appendChild(thDel);
+  }
+
+  function render() {
+    const days = getDays();
+    buildHeader(days);
+
+    const tbody = document.getElementById('taskBody');
+    tbody.innerHTML = '';
+
+    if (tasks.length === 0) {
+      const tr = document.createElement('tr');
+      tr.className = 'empty-row';
+      tr.innerHTML = `<td colspan="${DAYS + 2}">No tasks yet — add one above ↑</td>`;
+      tbody.appendChild(tr);
+    } else {
+      tasks.forEach(task => {
+        const tr = document.createElement('tr');
+        tr.className = 'task-row';
+
+        // Task name cell
+        const tdName = document.createElement('td');
+        tdName.className = 'task-cell';
+        tdName.innerHTML = `<div class="task-info"><span class="task-name">${escHtml(task.name)}</span><button class="delete-btn" title="Delete task" onclick="deleteTask('${task.id}')">✕</button></div>`;
+        tr.appendChild(tdName);
+
+        // Day cells
+        days.forEach(d => {
+          const key = dateKey(d);
+          const state = task.checks[key]; // undefined, 'checked', 'partial', 'missed'
+          const past = isPast(d);
+          const td = document.createElement('td');
+          td.className = 'check-cell';
+
+          let wrapClass = 'check-wrapper';
+          if (state === 'checked') wrapClass += ' checked';
+          else if (state === 'partial') wrapClass += ' partial';
+          else if (state === 'missed' || (past && state === undefined)) wrapClass += ' missed';
+
+          td.innerHTML = `<div class="${wrapClass}" title="${d.toDateString()}" onclick="cycleCheck('${task.id}','${key}')"><div class="check-icon"></div></div>`;
+          tr.appendChild(td);
+        });
+
+        // Delete cell (empty spacer)
+        const tdDel = document.createElement('td');
+        tr.appendChild(tdDel);
+
+        tbody.appendChild(tr);
+      });
+    }
+
+    updateStats(days);
+  }
+
+  function updateStats(days) {
+    let checked = 0, partial = 0, missed = 0;
+    tasks.forEach(t => {
+      days.forEach(d => {
+        const v = t.checks[dateKey(d)];
+        if (v === 'checked') checked++;
+        else if (v === 'partial') partial++;
+        else if (v === 'missed' || (isPast(d) && v === undefined)) missed++;
+      });
+    });
+    const el = document.getElementById('stats');
+    el.innerHTML = `
+      <div class="stat-chip"><span class="stat-val">${tasks.length}</span> tasks</div>
+      <div class="stat-chip"><span class="stat-val" style="color:var(--green)">${checked}</span> completed</div>
+      <div class="stat-chip"><span class="stat-val" style="color:var(--yellow)">${partial}</span> partial</div>
+      <div class="stat-chip"><span class="stat-val" style="color:var(--red)">${missed}</span> missed</div>
+    `;
+  }
+
+  function escHtml(s) {
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  function addTask() {
+    const input = document.getElementById('taskInput');
+    const name = input.value.trim();
+    if (!name) { input.focus(); return; }
+    tasks.push({ id: Date.now().toString(), name, checks: {} });
+    save();
+    input.value = '';
+    render();
+    input.focus();
+  }
+
+  function deleteTask(id) {
+    tasks = tasks.filter(t => t.id !== id);
+    save();
+    render();
+  }
+
+  // Cycle: empty → checked → partial → missed → empty
+  function cycleCheck(taskId, key) {
+    const task = tasks.find(t => t.id === taskId);
+    if (!task) return;
+    const cur = task.checks[key];
+    if (cur === undefined || cur === null) task.checks[key] = 'checked';
+    else if (cur === 'checked') task.checks[key] = 'partial';
+    else if (cur === 'partial') task.checks[key] = 'missed';
+    else task.checks[key] = undefined;
+    save();
+    render();
+  }
+
+  // Enter key support
+  document.getElementById('taskInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') addTask();
+  });
+
+  render();
+</script>
+</body>
+</html>
